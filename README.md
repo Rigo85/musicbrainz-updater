@@ -98,3 +98,8 @@ Superar los ensayos de laboratorio no sustituye esa comprobación.
 
 El proyecto no está afiliado a MetaBrainz. Documentación del proveedor:
 https://musicbrainz.org/doc/Live_Data_Feed
+
+## Licencia
+
+GNU Affero General Public License v3.0, **AGPL-3.0-only**, igual que Hirmos.
+Consulta [LICENSE](LICENSE). Las dependencias conservan sus propias licencias.
