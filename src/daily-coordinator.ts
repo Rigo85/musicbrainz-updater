@@ -1,3 +1,4 @@
+import {verifyTargetConnection} from './target.js';
 import pg,{type Client} from 'pg';
 import {randomUUID} from 'node:crypto';
 import {readConnectionFile,defaultSchedule,type DailySchedule,validateSchedule} from './config.js';
@@ -28,7 +29,7 @@ export class DailyCoordinator {
     try {
       db=new pg.Client({connectionString:await readConnectionFile(this.settings.databaseFile),application_name:'musicbrainz-updater-lab-daily',
         connectionTimeoutMillis:5000,statement_timeout:10000,query_timeout:12000});
-      db.on('error',()=>lost.abort());await db.connect();signal.throwIfAborted();
+      db.on('error',()=>lost.abort());await db.connect();await verifyTargetConnection(db);signal.throwIfAborted();
       locked=(await db.query('SELECT pg_try_advisory_lock(hashtextextended($1,0)) locked',[coordinatorLock])).rows[0].locked;
       if(!locked)return 'busy';
       if((await db.query('SELECT paused FROM musicbrainz_updater.control WHERE singleton')).rows[0]?.paused!==false)return 'paused';

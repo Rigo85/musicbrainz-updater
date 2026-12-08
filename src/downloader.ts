@@ -1,3 +1,4 @@
+import {verifyTargetConnection} from './target.js';
 import {musicbrainzSigner,type SignatureVerifier,type SignatureProof} from './packet-signature.js';
 import {randomUUID,createHash} from 'node:crypto';
 import {constants} from 'node:fs';
@@ -45,8 +46,7 @@ export async function downloadPacket(db:Client,r:DownloadRequest,transport:Trans
   const disconnected=new AbortController();const onError=()=>disconnected.abort();db.on('error',onError);
   const key=`musicbrainz-updater-download:${r.schema}:${r.sequence}`;
   try {
-    const name=(await db.query('SELECT current_database() name')).rows[0]?.name;
-    if(!/^musicbrainz_updater_test_[a-z0-9_]+$/.test(name??''))throw terminal('lab_target_required');
+    await verifyTargetConnection(db);
     if((await db.query('SELECT paused FROM musicbrainz_updater.control WHERE singleton')).rows[0]?.paused!==false)return {state:'paused'};
     const dir=await realpath(r.directory);
     if(!(await lstat(r.directory)).isDirectory())throw terminal('invalid_cache_directory');

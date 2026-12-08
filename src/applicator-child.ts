@@ -8,7 +8,7 @@ export interface ApplyRequest {
 export class ChildProblem extends Error {
   constructor(readonly code:string){super(code);}
 }
-const known=new Set(['mirror_scope_missing','mirror_scope_invalid','mirror_scope_changed','mirror_scope_trigger_changed','mirror_scope_function_changed','mirror_scope_not_empty','signature_missing','signature_invalid','signature_keyring','signature_timeout','signature_unavailable','signature_packet','guard_configuration','guard_mount','guard_path','guard_unreadable','guard_free_space','guard_wal_size','guard_wal_layout','writer_busy','paused','cancelled','invalid_scope','checkpoint_scope_required',
+const known=new Set(['target_configuration','target_private_file','target_connection','target_server','target_schema','target_replication_disabled','mirror_scope_missing','mirror_scope_invalid','mirror_scope_changed','mirror_scope_trigger_changed','mirror_scope_function_changed','mirror_scope_not_empty','signature_missing','signature_invalid','signature_keyring','signature_timeout','signature_unavailable','signature_packet','guard_configuration','guard_mount','guard_path','guard_unreadable','guard_free_space','guard_wal_size','guard_wal_layout','writer_busy','paused','cancelled','invalid_scope','checkpoint_scope_required',
   'invalid_batch_range','incomplete_downloads','invalid_checkpoint','checkpoint_not_applied',
   'checkpoint_not_next','unexpected_rowcount','upstream_pin_mismatch','receipt_checkpoint_mismatch',
   'invalid_profile','unknown_batch','missing_package','invalid_packet_path','invalid_packet_file',
@@ -29,7 +29,7 @@ export async function applyChild(python:string,script:string,request:ApplyReques
   const input=JSON.stringify(request);if(Buffer.byteLength(input)>65536)throw new ChildProblem('invalid_request');
   return new Promise<void>((resolve,reject)=>{
     const child=spawn(python,['-E','-s','-B',script],{stdio:['pipe','pipe','pipe'],
-      env:{PATH:process.env.PATH??'/usr/bin:/bin',LANG:'C.UTF-8'}});
+      env:{PATH:process.env.PATH??'/usr/bin:/bin',LANG:'C.UTF-8',...(process.env.MB_UPDATER_TARGET_FILE?{MB_UPDATER_TARGET_FILE:process.env.MB_UPDATER_TARGET_FILE}:{})}});
     let output='',bytes=0,stopping:string|undefined,killTimer:NodeJS.Timeout|undefined,spawnFailed=false;
     const stop=(code:string)=>{
       if(stopping)return;

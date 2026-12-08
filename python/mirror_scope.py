@@ -78,11 +78,9 @@ def install_scope_policy(db,manifest):
     """Caller supplies a reviewed private manifest, not a newly inferred baseline.
     All alterations and audit commit together; caller owns commit/rollback."""
     manifest=checked_manifest(manifest)
+    from target import verify_target
+    verify_target(db)
     with db.cursor() as c:
-        c.execute('SELECT current_database(),current_setting(\'server_version_num\')::int')
-        name,version=c.fetchone()
-        if not re.fullmatch(r'musicbrainz_updater_test_[a-z0-9_]+',name) or not 160000<=version<170000:
-            raise PacketError('lab_target_required')
         for key in ('musicbrainz-updater-coordinator-v1','hirmos-mb-sql-reader'):
             c.execute('SELECT pg_try_advisory_xact_lock(hashtextextended(%s,0))',(key,))
             if c.fetchone()!=(True,):raise PacketError('writer_busy')

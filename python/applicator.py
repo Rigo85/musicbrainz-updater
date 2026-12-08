@@ -1,8 +1,9 @@
-"""Offline mbslave application to DISPOSABLE LOCAL LABS only.
+"""Offline mbslave application to validated lab or explicitly bound managed targets.
 
-This unit never publishes a ready profile. Final verification/publication and
-real-replica scope/trigger compatibility must be implemented separately.
+This unit never publishes a ready profile: the Node verifier publishes after
+application. A managed binding must explicitly enable replication.
 """
+from target import target_dsn, verify_target
 import hashlib
 import importlib.util
 import json
@@ -28,12 +29,7 @@ EXCLUDED_SCHEMAS = frozenset({"cover_art_archive", "event_art_archive", "statist
 
 
 def lab_dsn(value):
-    u = urlsplit(value)
-    if u.scheme not in ("postgres", "postgresql") or u.hostname not in ("127.0.0.1", "localhost", "::1") or \
-            not re.fullmatch(r"/musicbrainz_updater_test_[a-z0-9_]+", u.path) or u.query or u.fragment:
-        raise PacketError("lab_target_required")
-    return value
-
+    return target_dsn(value)
 
 def connect_lab(value):
     db = psycopg2.connect(lab_dsn(value), connect_timeout=5, application_name="musicbrainz-updater-lab-applicator",
@@ -50,12 +46,7 @@ def connect_lab(value):
 
 
 def verify_lab_connection(db):
-    with db.cursor() as c:
-        c.execute("SELECT current_database(),current_setting('server_version_num')::int")
-        name, version = c.fetchone()
-        if not re.fullmatch(r"musicbrainz_updater_test_[a-z0-9_]+", name) or not 160000 <= version < 170000:
-            raise PacketError("lab_server_required")
-
+    return verify_target(db)
 
 def load_upstream(path):
     name = "updater_pinned_mbslave"

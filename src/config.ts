@@ -1,3 +1,4 @@
+import {assertDatabaseTarget} from './target.js';
 import {open} from 'node:fs/promises';
 import {constants} from 'node:fs';
 
@@ -9,7 +10,7 @@ export function validateSchedule(value:DailySchedule):DailySchedule {
   new Intl.DateTimeFormat('en',{timeZone:value.timezone}).format();
   return value;
 }
-/** Construction phase: no command in this release can connect to a live replica. */
+/** Disposable-only helper retained for explicit laboratory callers and tests. */
 export function assertLabTarget(connectionString:string):URL {
   let url:URL;
   try { url=new URL(connectionString); } catch { throw Error('invalid_database_target'); }
@@ -29,5 +30,5 @@ export async function readPrivateText(path:string):Promise<string> {
 }
 
 export async function readConnectionFile(path:string):Promise<string> {
-  const value=await readPrivateText(path);assertLabTarget(value);return value;
+  const value=await readPrivateText(path);assertDatabaseTarget(value);return value;
 }

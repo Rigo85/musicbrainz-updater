@@ -12,8 +12,9 @@ Solr, Redis ni un cron del sistema.
 
 El motor está implementado y ensayado sobre una copia completa en PostgreSQL 16,
 incluidas interrupciones antes y después del commit, permisos restringidos y
-lectores concurrentes. **La replicación activa sigue limitada al laboratorio.**
-La preparación del despliegue productivo está en curso.
+lectores concurrentes. Admite destinos gestionados con identidad explícita y
+bloqueo de activación. **El despliegue actual permanece en modo de espera:**
+comprueba la conexión y el almacenamiento, pero no aplica incrementos.
 
 Esta versión integra el contrato de lectura `mb-sql-v1` de Hirmos. No es todavía
 un instalador universal para cualquier réplica de MusicBrainz. No modifica la
@@ -77,12 +78,13 @@ instala migraciones al arrancar ni ejecuta `pm2 save`. La plantilla de PM2 está
 en `bootstrap/ecosystem.example.cjs`.
 
 - [Guía de laboratorio, configuración y recuperación](docs/laboratory.md)
+- [Despliegue gestionado y activación](docs/deployment.md)
 - [Arquitectura y límites](docs/architecture.md)
 - [Llave de firma y procedencia](keys/README.md)
 - [Dependencias externas](THIRD_PARTY.md)
 
-Antes de habilitar la réplica activa quedan la configuración operativa del
-servidor y la compatibilidad del consumidor con fusiones y redirecciones de MBID.
+Antes de habilitar la réplica activa debe comprobarse la compatibilidad del
+consumidor con fusiones, redirecciones de MBID y recuperación de mantenimiento.
 Superar los ensayos de laboratorio no sustituye esa comprobación.
 
 ## Estructura

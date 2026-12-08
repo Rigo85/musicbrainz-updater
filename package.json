@@ -20,7 +20,8 @@
     "test:daily:pg": "npm run build && node --test dist/test/daily-pg.test.js",
     "test:storage": "npm run build && node --test dist/test/storage.test.js",
     "test:bootstrap": "node --test test/bootstrap.test.mjs",
-    "test:signatures": "npm run build && node --test dist/test/packet-signature.test.js"
+    "test:signatures": "npm run build && node --test dist/test/packet-signature.test.js",
+    "test:managed:pg": "npm run build && node --test dist/test/managed-pg.test.js"
   },
   "dependencies": {
     "node-cron": "4.6.0",

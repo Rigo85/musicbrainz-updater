@@ -1,3 +1,4 @@
+import {preflight} from './preflight.js';
 import {pythonSignatureVerifier} from './packet-signature.js';
 import {recoverStorage} from './storage-recovery.js';
 import {randomUUID} from 'node:crypto';
@@ -12,15 +13,27 @@ import {pythonValidator} from './packet-validator.js';
 import {publishLabCycle} from './publication.js';
 import {fileURLToPath} from 'node:url';
 
-const help=`MusicBrainz Updater — construction lab (disposable databases only)
-Commands: recovery-plan <check-id> | recover-storage <check-id> <review-key> | status | pause | resume | plan [idempotency-key] | lab-cycle | lab-publish <cycle-id> | run-once [key] | serve --plan-only|--replicate
-Requires MB_UPDATER_DATABASE_URL_FILE (0600, local disposable lab only).
-lab-cycle requires MB_UPDATER_LAB_CONFIG_FILE; downloads/applies only disposable labs.
-serve --replicate and run-once discover the target; still disposable labs only.
+const help=`MusicBrainz Updater — explicit managed targets or disposable labs
+Commands: preflight | serve --standby | recovery-plan <check-id> | recover-storage <check-id> <review-key> | status | pause | resume | plan [idempotency-key] | lab-cycle | lab-publish <cycle-id> | run-once [key] | serve --plan-only|--replicate
+Requires MB_UPDATER_DATABASE_URL_FILE (0600). Managed replicas also require MB_UPDATER_TARGET_FILE.
+Managed replication is denied unless replicationEnabled is true; standby is read-only.
+lab-cycle requires MB_UPDATER_LAB_CONFIG_FILE; managed targets require explicit activation.
+serve --replicate and run-once discover the next feed sequence within the bound target.
 Automatic configuration must omit explicit target/key. Install all schemas explicitly.`;
 async function main(){
   const [command,...args]=process.argv.slice(2);
   if(!command||command==='--help'){console.log(help);return;}
+  if(command==='preflight'||command==='serve'&&args[0]==='--standby'){
+    if(command==='preflight'&&args.length||command==='serve'&&args.length!==1)throw Error('invalid_command');
+    const path=process.env.MB_UPDATER_DATABASE_URL_FILE,config=process.env.MB_UPDATER_LAB_CONFIG_FILE;
+    if(!path||!config)throw Error('connection_file_required');
+    const abort=new AbortController(),stop=()=>abort.abort();process.once('SIGTERM',stop);process.once('SIGINT',stop);
+    try{
+      if(command==='preflight')console.log(JSON.stringify(await preflight(path,config,abort.signal)));
+      else await serve({async run({signal}){const state=await preflight(path,config,signal);console.log(JSON.stringify({event:'preflight',...state}));return 'standby';}},abort.signal,e=>console.log(JSON.stringify(e)));
+    }finally{process.removeListener('SIGTERM',stop);process.removeListener('SIGINT',stop);}
+    return;
+  }
   if(!['status','pause','resume','plan','serve','lab-cycle','lab-publish','run-once','recovery-plan','recover-storage'].includes(command)||
     command==='serve'&&(args.length!==1||!['--plan-only','--replicate'].includes(args[0]??''))||
     ['plan','run-once'].includes(command)&&args.length>1||['lab-publish','recovery-plan'].includes(command)&&args.length!==1||command==='recover-storage'&&args.length!==2||!['serve','plan','lab-publish','run-once','recovery-plan','recover-storage'].includes(command)&&args.length)throw Error('invalid_command');

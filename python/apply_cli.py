@@ -1,4 +1,5 @@
 """Private stdin protocol. No connection strings or tokens in argv/output."""
+from target import CODES as TARGET_CODES
 import contextlib
 import json
 import os
@@ -24,7 +25,7 @@ SAFE_PACKET_CODES = frozenset({
     'missing_old_key', 'missing_new_values', 'batch_checkpoint_mismatch',
     'mutation_outside_scope', 'invalid_private_file', 'invalid_request',
     'lab_target_required', 'lab_server_required', 'cycle_request_mismatch',
-}) | GUARD_CODES | SIGNATURE_CODES | SCOPE_CODES
+}) | GUARD_CODES | SIGNATURE_CODES | SCOPE_CODES | TARGET_CODES
 
 
 def read_connection(path):

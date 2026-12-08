@@ -103,3 +103,17 @@ test('parent exit fences and terminates remaining descendants before considering
     await until(()=>events.some(e=>e.state==='bootstrap_restart_budget_exhausted'));assert.equal(await alive(pid),false);
   }finally{abort.abort();await running;await f.clean();}
 });
+
+test('standby launches only fixed read-only command with private binding and own runtime',async()=>{
+  const f=await fixture("import {writeFileSync} from 'node:fs';writeFileSync('started',JSON.stringify({args:process.argv.slice(2),target:process.env.MB_UPDATER_TARGET_FILE,node:process.execPath}));"+idle);
+  const targetFile=join(f.root,'target.json');await writeFile(targetFile,'{}',{mode:0o600});
+  const nodeBinary=join(f.c.mountPoint,'node');
+  await writeFile(nodeBinary,'#!/bin/sh\nexec '+JSON.stringify(process.execPath)+' "$@"\n',{mode:0o700});
+  const c={...f.c,mode:'standby',targetFile,nodeBinary},abort=new AbortController();
+  const running=runBootstrap(c,{signal:abort.signal,inspect:async()=>({ok:true}),report:()=>{}});
+  try{
+    let result;await until(async()=>{try{result=JSON.parse(await readFile(join(f.c.codeRoot,'started'),'utf8'));return true;}catch{return false;}});
+    assert.deepEqual(result.args,['serve','--standby']);assert.equal(result.target,targetFile);
+    for(const extra of [{mode:'anything'},{nodeBinary:process.execPath},{targetFile:join(c.mountPoint,'target.json')}])assert.throws(()=>validateConfig({...c,...extra}),/bootstrap_configuration/);
+  }finally{abort.abort();await running;await f.clean();}
+});

@@ -11,11 +11,15 @@ export class BootstrapError extends Error {constructor(code){super(code);this.co
 const fail=code=>{throw new BootstrapError(code);};
 export const inside=(path,root)=>{const r=relative(root,path);return r===''||(!r.startsWith('../')&&r!=='..'&&!isAbsolute(r));};
 export function validateConfig(c){
-  if(!c||typeof c!=='object'||Object.keys(c).some(k=>!['mountPoint','uuid','fsType','codeRoot','databaseFile','runtimeConfig','pollMs','graceMs','maxStarts'].includes(k)))fail('bootstrap_configuration');
+  if(!c||typeof c!=='object'||Object.keys(c).some(k=>!['mountPoint','uuid','fsType','codeRoot','databaseFile','runtimeConfig','pollMs','graceMs','maxStarts','mode','nodeBinary','targetFile'].includes(k)))fail('bootstrap_configuration');
   for(const k of ['mountPoint','codeRoot','databaseFile','runtimeConfig'])if(typeof c[k]!=='string'||!isAbsolute(c[k])||normalize(c[k])!==c[k]||c[k].includes('\0'))fail('bootstrap_configuration');
   if(c.mountPoint==='/'||!inside(c.codeRoot,c.mountPoint)||c.codeRoot===c.mountPoint||inside(c.databaseFile,c.mountPoint)||inside(c.runtimeConfig,c.mountPoint)||
     typeof c.uuid!=='string'||!/^[A-Za-z0-9-]{4,64}$/.test(c.uuid)||typeof c.fsType!=='string'||!/^[a-zA-Z0-9_.-]{1,32}$/.test(c.fsType))fail('bootstrap_configuration');
-  const value={pollMs:60000,graceMs:40000,maxStarts:4,...c};
+  const value={pollMs:60000,graceMs:40000,maxStarts:4,mode:'replicate',...c};
+  if(!['replicate','standby'].includes(value.mode))fail('bootstrap_configuration');
+  if(c.nodeBinary!==undefined&&(typeof c.nodeBinary!=='string'||!isAbsolute(c.nodeBinary)||normalize(c.nodeBinary)!==c.nodeBinary||!inside(c.nodeBinary,c.mountPoint)))fail('bootstrap_configuration');
+  if(c.targetFile!==undefined&&(typeof c.targetFile!=='string'||!isAbsolute(c.targetFile)||normalize(c.targetFile)!==c.targetFile||inside(c.targetFile,c.mountPoint)))fail('bootstrap_configuration');
+  if(value.mode==='standby'&&!c.targetFile)fail('bootstrap_configuration');
   if(!Number.isInteger(value.pollMs)||value.pollMs<100||value.pollMs>300000||!Number.isInteger(value.graceMs)||value.graceMs<100||value.graceMs>45000||!Number.isInteger(value.maxStarts)||value.maxStarts<1||value.maxStarts>10)fail('bootstrap_configuration');
   return value;
 }
@@ -41,7 +45,7 @@ export async function inspectMount(c){
   }catch{return {ok:false,code:'bootstrap_mount_unavailable'};}
 }
 async function artifacts(c){
-  for(const path of [c.databaseFile,c.runtimeConfig]){
+  for(const path of [c.databaseFile,c.runtimeConfig,...(c.targetFile?[c.targetFile]:[])]){
     if(inside(await realpath(path),c.mountPoint))fail('bootstrap_private_config');
     const fd=await open(path,constants.O_RDONLY|constants.O_NOFOLLOW);
     try{const s=await fd.stat();if(!s.isFile()||s.uid!==process.getuid()||(s.mode&0o077)!==0)fail('bootstrap_private_config');}
@@ -49,6 +53,7 @@ async function artifacts(c){
   }
   const root=await realpath(c.codeRoot),entry=join(root,'dist/src/cli.js');
   if(root!==c.codeRoot||await realpath(entry)!==entry||!inside(entry,root)||!(await stat(entry)).isFile())fail('bootstrap_artifact');
+  if(c.nodeBinary&&(await realpath(c.nodeBinary)!==c.nodeBinary||!(await stat(c.nodeBinary)).isFile()||!((await stat(c.nodeBinary)).mode&0o111)))fail('bootstrap_artifact');
   return entry;
 }
 const groupAlive=pid=>{try{process.kill(-pid,0);return true;}catch(e){if(e.code==='ESRCH')return false;throw e;}};
@@ -89,8 +94,8 @@ export async function runBootstrap(config,{signal,inspect=inspectMount,report=ev
           if(!again.ok){state(again.code);}
           else if(!signal.aborted){
             starts++;
-            const proc=spawn(node,[entry,'serve','--replicate'],{cwd:c.codeRoot,detached:true,stdio:['ignore','inherit','inherit'],
-              env:{PATH:'/usr/bin:/bin',LANG:'C.UTF-8',MB_UPDATER_DATABASE_URL_FILE:c.databaseFile,MB_UPDATER_LAB_CONFIG_FILE:c.runtimeConfig}});
+            const proc=spawn(c.nodeBinary??node,[entry,'serve',c.mode==='standby'?'--standby':'--replicate'],{cwd:c.codeRoot,detached:true,stdio:['ignore','inherit','inherit'],
+              env:{PATH:'/usr/bin:/bin',LANG:'C.UTF-8',MB_UPDATER_DATABASE_URL_FILE:c.databaseFile,MB_UPDATER_LAB_CONFIG_FILE:c.runtimeConfig,...(c.targetFile?{MB_UPDATER_TARGET_FILE:c.targetFile}:{})}});
             proc.done=false;proc.exited=new Promise(resolve=>{proc.once('exit',()=>{proc.done=true;resolve();});proc.once('error',()=>{proc.done=true;resolve();});});
             child=proc;state('child_started');
           }

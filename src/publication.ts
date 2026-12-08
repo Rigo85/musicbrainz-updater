@@ -1,3 +1,4 @@
+import {verifyTargetConnection} from './target.js';
 import pg,{type Client} from 'pg';
 import {readConnectionFile} from './config.js';
 import {coordinatorLock} from './coordinator.js';
@@ -11,8 +12,7 @@ export async function publishCycle(db:Client,id:string,signal:AbortSignal):Promi
   if(!/^[a-f0-9-]{36}$/.test(id))throw new VerificationProblem('verification_invalid_cycle');
   signal.throwIfAborted();let transaction=false,eligible=false,committing=false,coordinator=false,writer=false,attempt=0;
   try {
-    const target=(await db.query('SELECT current_database() name')).rows[0].name;
-    if(!/^musicbrainz_updater_test_[a-z0-9_]+$/.test(target))throw new VerificationProblem('verification_lab_required');
+    await verifyTargetConnection(db);
     coordinator=(await db.query('SELECT pg_try_advisory_lock(hashtextextended($1,0)) locked',[coordinatorLock])).rows[0].locked;
     if(!coordinator)return 'busy';
     await db.query('BEGIN');transaction=true;

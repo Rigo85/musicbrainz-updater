@@ -9,6 +9,7 @@ export function failure(error:unknown):{code:string;retryable:boolean} {
   if(error instanceof Error&&error.constructor.name==='VerificationProblem'&&typeof code==='string'&&/^verification_[a-z_]{1,50}$/.test(code))return {code,retryable:false};
   if(error instanceof Error&&error.constructor.name==='RecoveryProblem'&&typeof code==='string'&&/^recovery_[a-z_]{1,40}$/.test(code))return {code,retryable:false};
   if(error instanceof Error&&error.constructor.name==='StorageProblem'&&typeof code==='string'&&/^guard_[a-z_]{1,40}$/.test(code))return {code,retryable:false};
+  if(error instanceof Error&&error.constructor.name==='TargetProblem'&&typeof code==='string'&&/^(target_[a-z_]{1,40}|lab_target_required)$/.test(code))return {code,retryable:false};
   if(error instanceof Error&&error.name==='AbortError')return {code:'cancelled',retryable:false};
   if(error instanceof Error&&['guard_configuration','invalid_command','connection_file_required','private_file_required','lab_target_required','invalid_schedule','invalid_database_target','automatic_config_has_target','scheduled_publication_required','lab_config_required','invalid_manual_key','check_receipt_mismatch','invalid_replica_checkpoint','scope_changed'].includes(error.message))return {code:error.message,retryable:false};
   return {code:'unexpected_failure',retryable:false};

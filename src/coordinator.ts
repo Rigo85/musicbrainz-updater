@@ -1,6 +1,7 @@
+import {assertDatabaseTarget,verifyTargetConnection} from './target.js';
 import pg,{type Client} from 'pg';
 import {randomUUID} from 'node:crypto';
-import {assertLabTarget,defaultSchedule,type DailySchedule} from './config.js';
+import {defaultSchedule,type DailySchedule} from './config.js';
 import {latestOccurrence} from './schedule.js';
 import {failure,retryDelay} from './diagnostic.js';
 import {inspectReplica,type ReplicaPlan} from './replica.js';
@@ -11,14 +12,14 @@ export const coordinatorLock='musicbrainz-updater-coordinator-v1';
 export class Coordinator {
   private active=false;
   constructor(private readonly connectionString:string,private readonly planner:Planner=inspectReplica,
-    private readonly schedule:DailySchedule=defaultSchedule){assertLabTarget(connectionString);}
+    private readonly schedule:DailySchedule=defaultSchedule){assertDatabaseTarget(connectionString);}
   private client():Client {
     return new pg.Client({connectionString:this.connectionString,application_name:'musicbrainz-updater-lab',
       connectionTimeoutMillis:5000,statement_timeout:10000,query_timeout:12000});
   }
   async status() {
     const db=this.client();db.on('error',()=>{});
-    try {await db.connect();
+    try {await db.connect();await verifyTargetConnection(db);
       const hasCycles=(await db.query("SELECT to_regclass('musicbrainz_updater.cycles') present")).rows[0].present;
       const hasChecks=(await db.query("SELECT to_regclass('musicbrainz_updater.checks') present")).rows[0].present;
       return {
@@ -30,7 +31,7 @@ export class Coordinator {
   }
   async pause(paused:boolean) {
     const db=this.client();db.on('error',()=>{});
-    try {await db.connect();await db.query('UPDATE musicbrainz_updater.control SET paused=$1,changed_at=clock_timestamp() WHERE singleton',[paused]);}
+    try {await db.connect();await verifyTargetConnection(db);await db.query('UPDATE musicbrainz_updater.control SET paused=$1,changed_at=clock_timestamp() WHERE singleton',[paused]);}
     finally {await db.end();}
   }
   /** A single durable attempt. 'planned' means inspected, never applied. */
@@ -43,7 +44,7 @@ export class Coordinator {
     input.signal?.addEventListener('abort',stop,{once:true});db.on('error',disconnected);
     let locked=false,run:Run|undefined;
     try {
-      await db.connect();abort.signal.throwIfAborted();
+      await db.connect();await verifyTargetConnection(db);abort.signal.throwIfAborted();
       locked=(await db.query('SELECT pg_try_advisory_lock(hashtextextended($1,0)) locked',[coordinatorLock])).rows[0].locked;
       if(!locked)return 'busy';
       // Pause/claim serialize briefly. Do not hold a row lock for the operation.

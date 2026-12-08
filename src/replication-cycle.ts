@@ -1,3 +1,4 @@
+import {verifyTargetConnection} from './target.js';
 import {excludedMirrorTables} from './mirror-scope.js';
 import {watchStorage,type StoragePolicy,type StorageWatch} from './resource-guard.js';
 import pg,{type Client} from 'pg';
@@ -50,7 +51,7 @@ export class ReplicationCycle {
       db=existingClient??new pg.Client({connectionString,
         application_name:'musicbrainz-updater-lab-cycle',connectionTimeoutMillis:5000,
         statement_timeout:10000,query_timeout:12000});
-      db.on('error',lost);if(!existingClient)await db.connect();abort.signal.throwIfAborted();
+      db.on('error',lost);if(!existingClient)await db.connect();await verifyTargetConnection(db);abort.signal.throwIfAborted();
       const name=(await db.query('SELECT current_database() name')).rows[0].name;
       if(name!==new URL(connectionString).pathname.slice(1))throw Error('lab_target_required');
       locked=(await db.query('SELECT pg_try_advisory_lock(hashtextextended($1,0)) locked',[coordinatorLock])).rows[0].locked;

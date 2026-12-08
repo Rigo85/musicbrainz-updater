@@ -1,4 +1,4 @@
-"""Explicit lab-only installation of an already reviewed private scope manifest."""
+"""Explicit target-bound installation of an already reviewed private scope manifest."""
 import argparse
 import json
 import os

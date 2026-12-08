@@ -1,3 +1,4 @@
+import {verifyTargetConnection} from './target.js';
 import pg from 'pg';
 import {readConnectionFile} from './config.js';
 import {coordinatorLock} from './coordinator.js';
@@ -21,7 +22,7 @@ export async function recoverStorage(settings:CycleSettings,scope:string[],check
   const db=new pg.Client({connectionString,application_name:'musicbrainz-updater-lab-recovery',connectionTimeoutMillis:5000,statement_timeout:10000,query_timeout:12000});
   db.on('error',()=>{});
   try{
-    watcher=await watchStorage(settings.python,storage,signal);await db.connect();
+    watcher=await watchStorage(settings.python,storage,signal);await db.connect();await verifyTargetConnection(db);
     await db.query('BEGIN');transaction=true;
     await db.query("SET LOCAL search_path=pg_catalog;SET LOCAL lock_timeout='2s'");
     for(const key of [coordinatorLock,writerLock]){
