@@ -1,0 +1,4 @@
+prometheus_client==0.26.0
+psycopg2-binary==2.9.13
+six==1.17.0
+tqdm==4.70.1

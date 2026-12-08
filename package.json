@@ -1,0 +1,34 @@
+{
+  "name": "musicbrainz-updater",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.15.0 <25"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test dist/test/unit.test.js",
+    "test:pg": "npm run build && node --test dist/test/postgres.test.js",
+    "test:python": "python3 -B -m unittest discover -s python -p 'test_*.py'",
+    "cli": "node dist/src/cli.js",
+    "test:download:pg": "npm run build && node --test dist/test/download-pg.test.js",
+    "test:apply:pg": "node scripts/test-applicator.mjs",
+    "test:cycle:pg": "npm run build && node --test dist/test/cycle-pg.test.js",
+    "test:publication:pg": "npm run build && node --test dist/test/publication-pg.test.js",
+    "test:discovery": "npm run build && node --test dist/test/discovery.test.js",
+    "test:daily:pg": "npm run build && node --test dist/test/daily-pg.test.js",
+    "test:storage": "npm run build && node --test dist/test/storage.test.js",
+    "test:bootstrap": "node --test test/bootstrap.test.mjs",
+    "test:signatures": "npm run build && node --test dist/test/packet-signature.test.js"
+  },
+  "dependencies": {
+    "node-cron": "4.6.0",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "@types/pg": "8.23.1",
+    "typescript": "7.0.2"
+  }
+}

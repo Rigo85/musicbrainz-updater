@@ -1,0 +1,16 @@
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.env*
+*.secret
+*.log
+coverage/
+.runtime/
+*.dump
+*.backup
+*.bak
+*.pem
+*.key
+.pgpass
+private/
